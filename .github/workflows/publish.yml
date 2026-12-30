@@ -13,16 +13,19 @@ jobs:
     if: github.ref == 'refs/heads/builds'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Verify application and original signing certificate
         run: |
           set -euo pipefail
-          tools=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
-          "$tools" verify --print-certs OtherEyes.apk > "$RUNNER_TEMP/cert"
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          tools="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          if [[ ! -x "$tools" ]]; then "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0"; fi
+          "$tools" verify --print-certs OtherEyes.apk | tee "$RUNNER_TEMP/cert"
           grep -Fx 'Signer #1 certificate SHA-256 digest: fceda85f797eb750c89f3e080ce1125d04536173b8a4b2ee9528579617cfcb8c' "$RUNNER_TEMP/cert"
-          "$(dirname "$tools")/aapt" dump badging OtherEyes.apk > "$RUNNER_TEMP/info"
+          "$(dirname "$tools")/aapt2" dump badging OtherEyes.apk > "$RUNNER_TEMP/info"
           grep -F "package: name='app.othereyes.simulator'" "$RUNNER_TEMP/info"
           version=$(sed -n "s/^package: .*versionCode='\([0-9]*\)'.*/\1/p" "$RUNNER_TEMP/info")
           [[ "$version" =~ ^[0-9]+$ ]]
