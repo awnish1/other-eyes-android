@@ -1,0 +1,39 @@
+name: Publish signed Android update
+on:
+  push:
+    branches: [builds]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: public-android
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/builds'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify application and original signing certificate
+        run: |
+          set -euo pipefail
+          tools=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$tools" verify --print-certs OtherEyes.apk > "$RUNNER_TEMP/cert"
+          grep -Fx 'Signer #1 certificate SHA-256 digest: fceda85f797eb750c89f3e080ce1125d04536173b8a4b2ee9528579617cfcb8c' "$RUNNER_TEMP/cert"
+          "$(dirname "$tools")/aapt" dump badging OtherEyes.apk > "$RUNNER_TEMP/info"
+          grep -F "package: name='app.othereyes.simulator'" "$RUNNER_TEMP/info"
+          version=$(sed -n "s/^package: .*versionCode='\([0-9]*\)'.*/\1/p" "$RUNNER_TEMP/info")
+          [[ "$version" =~ ^[0-9]+$ ]]
+          echo "BUILD=$version" >> "$GITHUB_ENV"
+      - name: Release without changing the QR address
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="v1.$((BUILD-1))"
+          latest=$(gh release view --json tagName -q .tagName)
+          if [[ "$latest" =~ ^v1\.([0-9]+)$ ]] && (( BASH_REMATCH[1] >= BUILD-1 )); then exit 0; fi
+          printf 'Android build %s. Download OtherEyes.apk to install or update.\n\nSHA-256: %s\n' "$BUILD" "$(sha256sum OtherEyes.apk | cut -d' ' -f1)" > "$RUNNER_TEMP/notes"
+          gh release create "$tag" OtherEyes.apk --target main --latest --title "Other Eyes $tag for Android" --notes-file "$RUNNER_TEMP/notes"
