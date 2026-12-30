@@ -13,3 +13,9 @@ This test build is distributed outside Google Play. It targets Android 6 and lat
 Use the simulator while stationary. These illustrations cannot predict an individual's vision or determine a prescription.
 
 [Release notes and checksums](https://github.com/awnish1/other-eyes-android/releases)
+
+## Updating from inside Other Eyes
+
+If you have 1.0 or 1.1, install the latest APK above once over your existing app. From 1.2 onward, the app checks GitHub when you open it. You can also tap the check button at the bottom of the screen. Choose Update, then Download. Android may ask you to allow installs from Other Eyes. Return to the app and confirm installation.
+
+The app checks the file digest, app identity, version and signing certificate. It contacts GitHub for release information and downloads, so GitHub receives standard network information such as your IP address. No camera or eye power data is sent. The simulator works offline.
